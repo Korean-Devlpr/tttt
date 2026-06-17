@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>계약서 독소조항 분석기</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+
+  :root{
+    --ink:#1A2B49;
+    --ink-soft:#56607A;
+    --paper:#F1F0EA;
+    --paper-raised:#FFFFFF;
+    --line:#D9D3C3;
+    --risk-high:#B23A32;
+    --risk-mid:#C2811E;
+    --risk-low:#3F6F5E;
+    --brass:#96763B;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(26,43,73,.06), 0 6px 18px rgba(26,43,73,.07);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(26,43,73,.025) 1px, transparent 1px);
+    background-size:100% 32px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  .page{ position:relative; z-index:1; max-width:860px; margin:0 auto; padding:56px 24px 100px; }
+
+  .eyebrow{
+    font-size:12px; font-weight:700; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--brass); margin:0 0 10px;
+  }
+  h1{
+    font-family:'Noto Serif KR', serif;
+    font-size:36px; line-height:1.25; color:var(--ink); margin:0 0 14px; font-weight:700;
+  }
+  .subtitle{ font-size:15.5px; line-height:1.7; color:var(--ink-soft); margin:0; max-width:640px; }
+
+  .steps{ display:flex; gap:0; margin-top:30px; border-top:1px solid var(--line); padding-top:16px; flex-wrap:wrap; }
+  .step{
+    flex:1 1 110px; display:flex; flex-direction:column; gap:5px;
+    padding-left:16px; border-left:2px solid var(--line); color:var(--ink-soft); min-width:110px;
+  }
+  .step:first-child{ border-left:none; padding-left:0; }
+  .step-num{ font-family:'Noto Serif KR', serif; font-weight:700; font-size:13px; color:var(--line); }
+  .step-label{ font-size:12.5px; }
+  .step.active .step-num, .step.active .step-label{ color:var(--ink); }
+  .step.done .step-num{ color:var(--risk-low); }
+
+  .disclaimer{
+    margin-top:32px;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-left:3px solid var(--brass);
+    border-radius:8px;
+    padding:14px 16px;
+    font-size:13px;
+    line-height:1.6;
+    color:var(--ink-soft);
+  }
+  .disclaimer strong{ color:var(--ink); margin-right:4px; }
+
+  .card{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:28px;
+    margin-top:24px;
+  }
+
+  .dropzone{
+    border:2px dashed var(--line);
+    border-radius:14px;
+    background:var(--paper-raised);
+    padding:52px 24px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .2s, background .2s;
+  }
+  .dropzone:hover, .dropzone:focus-visible{ border-color:var(--brass); }
+  .dropzone.drag{ border-color:var(--brass); background:#FBF8EF; }
+  .dz-icon{ color:var(--brass); margin-bottom:14px; }
+  .dz-title{ font-size:16px; font-weight:700; color:var(--ink); margin:0 0 6px; }
+  .dz-sub{ font-size:13px; color:var(--ink-soft); margin:0; }
+
+  .file-info{ margin-top:18px; }
+  .file-meta{
+    display:flex; align-items:center; gap:14px;
+    border:1px solid var(--line); border-radius:8px; padding:14px 16px; background:var(--paper);
+  }
+  .file-meta .file-icon{
+    flex:0 0 auto; width:38px; height:38px; border-radius:6px; background:var(--ink);
+    color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; letter-spacing:.02em;
+  }
+  .file-meta .file-text{ flex:1 1 auto; min-width:0; }
+  .file-name{ margin:0; font-size:14.5px; font-weight:700; color:var(--ink); word-break:break-all; }
+  .file-sub{ margin:3px 0 0; font-size:12.5px; color:var(--ink-soft); }
+
+  .btn-ghost-sm{
+    flex:0 0 auto; background:none; border:1px solid var(--line); color:var(--ink-soft);
+    font-size:12.5px; padding:7px 12px; border-radius:6px; cursor:pointer;
+  }
+  .btn-ghost-sm:hover{ border-color:var(--risk-high); color:var(--risk-high); }
+
+  .actions{ margin-top:20px; display:flex; gap:12px; flex-wrap:wrap; }
+
+  .btn-primary{
+    background:var(--ink); color:#fff; border:none; border-radius:8px;
+    padding:14px 26px; font-size:15px; font-weight:700; letter-spacing:.01em; cursor:pointer;
+    transition:background .15s, transform .1s;
+  }
+  .btn-primary:hover:not(:disabled){ background:#0F1C33; }
+  .btn-primary:active:not(:disabled){ transform:translateY(1px); }
+  .btn-primary:disabled{ background:#B9B6AC; cursor:not-allowed; }
+
+  .btn-ghost{
+    background:transparent; color:var(--ink); border:1.5px solid var(--ink); border-radius:8px;
+    padding:13px 24px; font-size:15px; font-weight:700; cursor:pointer; transition:background .15s;
+  }
+  .btn-ghost:hover{ background:rgba(26,43,73,.06); }
+
+  button:focus-visible, .dropzone:focus-visible{ outline:2px solid var(--brass); outline-offset:2px; }
+
+  .error-text{ color:var(--risk-high); font-size:13px; margin-top:14px; line-height:1.6; }
+
+  .progress-label{ font-size:13.5px; color:var(--ink-soft); margin:0 0 10px; font-variant-numeric:tabular-nums; }
+  .progress-track{ height:7px; background:var(--paper); border:1px solid var(--line); border-radius:5px; overflow:hidden; }
+  .progress-fill{ height:100%; width:0%; background:var(--brass); transition:width .35s ease; }
+
+  .section-title{
+    font-family:'Noto Serif KR', serif; font-size:19px; color:var(--ink); font-weight:700;
+    margin:34px 0 16px;
+  }
+
+  .stamp{
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:6px 13px; font-family:'Noto Serif KR', serif; font-weight:700; font-size:12px;
+    letter-spacing:.04em; border:2px solid currentColor; outline:1px solid currentColor; outline-offset:3px;
+    border-radius:4px; transform:rotate(-4deg); white-space:nowrap; flex:0 0 auto;
+  }
+  .stamp.risk-high{ color:var(--risk-high); }
+  .stamp.risk-mid{ color:var(--risk-mid); }
+  .stamp.risk-low{ color:var(--risk-low); }
+
+  .summary-card{ border-left:4px solid var(--ink); }
+  .summary-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+  .summary-title{ font-family:'Noto Serif KR', serif; font-size:20px; color:var(--ink); font-weight:700; margin:0; }
+  .summary-text{ font-size:15px; line-height:1.8; color:var(--ink-soft); margin:14px 0 0; white-space:pre-wrap; }
+  .summary-count{
+    font-size:13px; color:var(--ink-soft); margin-top:18px; border-top:1px solid var(--line); padding-top:14px;
+  }
+
+  .clause-card{ position:relative; margin-top:18px; animation-fill-mode:both; }
+  .clause-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+  .clause-num{ font-family:'Noto Serif KR', serif; font-size:30px; font-weight:700; color:var(--line); line-height:1; }
+  .clause-quote{
+    border-left:3px solid var(--line); padding:2px 0 2px 14px; margin:16px 0 14px;
+    font-family:'Noto Serif KR', serif; font-style:italic; color:var(--ink-soft); font-size:15px; line-height:1.75;
+  }
+  .clause-quote.b-high{ border-left-color:var(--risk-high); }
+  .clause-quote.b-mid{ border-left-color:var(--risk-mid); }
+  .clause-quote.b-low{ border-left-color:var(--risk-low); }
+  .clause-reason{ font-size:14.5px; color:var(--ink); line-height:1.7; margin:0 0 14px; }
+  .clause-reason .label{ font-weight:700; margin-right:4px; }
+  .clause-suggestion{ background:#F6F4EC; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .clause-suggestion .label{
+    display:block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--brass); margin-bottom:7px;
+  }
+  .clause-suggestion .text{ font-size:14.5px; color:var(--ink); line-height:1.7; margin:0; }
+
+  .opinion-card{ border-left:4px solid var(--brass); }
+  .opinion-title{ font-family:'Noto Serif KR', serif; font-size:18px; color:var(--ink); font-weight:700; margin:0 0 14px; }
+  .opinion-text{ font-size:15px; line-height:1.8; color:var(--ink-soft); margin:0; white-space:pre-wrap; }
+
+  .result-actions{ display:flex; gap:12px; margin-top:30px; flex-wrap:wrap; }
+
+  .footer{ margin-top:60px; border-top:1px solid var(--line); padding-top:20px; }
+  .footer p{ font-size:12.5px; color:var(--ink-soft); margin:0; line-height:1.6; }
+
+  @media (prefers-reduced-motion: no-preference){
+    @keyframes fadeInUp{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+    .clause-card{ animation:fadeInUp .4s ease; }
+  }
+
+  @media (max-width:560px){
+    .page{ padding:40px 16px 80px; }
+    h1{ font-size:28px; }
+    .card{ padding:20px; }
+    .summary-head, .clause-head{ flex-direction:column; }
+    .stamp{ align-self:flex-start; }
+    .result-actions{ flex-direction:column; }
+    .result-actions button{ width:100%; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <p class="eyebrow">AI 계약서 검토 도구</p>
+    <h1>계약서 독소조항 분석기</h1>
+    <p class="subtitle">계약서 파일을 올리면 AI가 불공정 조항(독소조항)을 찾아 위험도와 대체 문구, 법률 전문가 관점의 검토 의견까지 한 번에 정리해 드립니다.</p>
+    <div class="steps" id="steps">
+      <div class="step" data-step="upload"><span class="step-num">01</span><span class="step-label">파일 업로드</span></div>
+      <div class="step" data-step="analyze"><span class="step-num">02</span><span class="step-label">AI 분석</span></div>
+      <div class="step" data-step="result"><span class="step-num">03</span><span class="step-label">결과 확인</span></div>
+      <div class="step" data-step="download"><span class="step-num">04</span><span class="step-label">워드 다운로드</span></div>
+    </div>
+  </header>
+
+  <div class="disclaimer">
+    <strong>안내.</strong> 본 분석 결과는 AI가 생성한 참고 자료이며 실제 법률 자문을 대체하지 않습니다. 계약 체결 전에는 반드시 변호사 등 법률 전문가의 검토를 받으시기 바랍니다.
+  </div>
+
+  <section class="card" id="uploadSection">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="계약서 파일 선택">
+      <div class="dz-icon">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M9 13h6"/>
+          <path d="M9 17h6"/>
+          <path d="M9 9h1"/>
+        </svg>
+      </div>
+      <p class="dz-title">계약서 파일을 끌어다 놓거나 클릭하여 선택하세요</p>
+      <p class="dz-sub">TXT · PDF · DOCX 지원 · 대용량 파일(200KB 이상)도 분석 가능</p>
+      <input type="file" id="fileInput" accept=".txt,.pdf,.docx" hidden>
+    </div>
+
+    <div class="file-info" id="fileInfo" hidden>
+      <div class="file-meta">
+        <div class="file-icon" id="fileTypeBadge">TXT</div>
+        <div class="file-text">
+          <p class="file-name" id="fileName"></p>
+          <p class="file-sub" id="fileSub"></p>
+        </div>
+        <button class="btn-ghost-sm" id="removeFileBtn" type="button">제거</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="analyzeBtn" disabled type="button">분석 시작</button>
+    </div>
+
+    <p class="error-text" id="extractError" hidden></p>
+  </section>
+
+  <section class="card" id="progressSection" hidden>
+    <p class="progress-label" id="progressLabel">준비 중...</p>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </section>
+
+  <p class="error-text" id="globalError" hidden></p>
+
+  <section id="resultsSection" hidden>
+    <article class="card summary-card" id="summaryCard"></article>
+    <h2 class="section-title" id="clauseSectionTitle"></h2>
+    <div id="clauseList"></div>
+    <article class="card opinion-card" id="opinionCard"></article>
+    <div class="result-actions">
+      <button class="btn-primary" id="downloadBtn" type="button">Word 파일로 다운로드</button>
+      <button class="btn-ghost" id="resetBtn" type="button">새 계약서 분석하기</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>이 도구가 제공하는 내용은 AI 기반 참고 분석으로, 법률 자문을 대체하지 않습니다. 계약의 법적 효력 판단은 자격을 갖춘 변호사의 검토를 통해 확인하세요.</p>
+  </footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
+<script defer>
+(function(){
+  "use strict";
+
+  // ---------- DOM refs ----------
+  var dropzone = document.getElementById('dropzone');
+  var fileInput = document.getElementById('fileInput');
+  var fileInfo = document.getElementById('fileInfo');
+  var fileName = document.getElementById('fileName');
+  var fileSub = document.getElementById('fileSub');
+  var fileTypeBadge = document.getElementById('fileTypeBadge');
+  var removeFileBtn = document.getElementById('removeFileBtn');
+  var analyzeBtn = document.getElementById('analyzeBtn');
+  var extractError = document.getElementById('extractError');
+  var globalError = document.getElementById('globalError');
+  var progressSection = document.getElementById('progressSection');
+  var progressLabel = document.getElementById('progressLabel');
+  var progressFill = document.getElementById('progressFill');
+  var resultsSection = document.getElementById('resultsSection');
+  var summaryCard = document.getElementById('summaryCard');
+  var clauseSectionTitle = document.getElementById('clauseSectionTitle');
+  var clauseList = document.getElementById('clauseList');
+  var opinionCard = document.getElementById('opinionCard');
+  var downloadBtn = document.getElementById('downloadBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var uploadSection = document.getElementById('uploadSection');
+  var steps = Array.prototype.slice.call(document.querySelectorAll('.step'));
+
+  // ---------- State ----------
+  var currentFile = null;
+  var currentText = null;
+  var currentBaseName = 'contract';
+  var lastFindings = [];
+  var lastSummary = null;
+
+  // ---------- Config ----------
+  var CHUNK_TARGET = 9000;
+  var CHUNK_WINDOW = 1500;
+  var CONCURRENCY = 3;
+  var MAX_FILE_BYTES = 15 * 1024 * 1024; // 15MB safety cap
+
+  // ---------- pdf.js setup ----------
+  function ensurePdfWorker(){
+    if (typeof pdfjsLib !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    }
+  }
+  ensurePdfWorker();
+
+  // ---------- Helpers ----------
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  function formatSize(bytes){
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  function escapeHtml(str){
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function riskClass(risk){
+    if (!risk) return 'mid';
+    if (risk.indexOf('높') !== -1) return 'high';
+    if (risk.indexOf('낮') !== -1) return 'low';
+    return 'mid';
+  }
+
+  function setSteps(doneKeys, activeKey){
+    steps.forEach(function(el){
+      var k = el.getAttribute('data-step');
+      el.classList.toggle('done', doneKeys.indexOf(k) !== -1);
+      el.classList.toggle('active', k === activeKey);
+    });
+  }
+
+  function showGlobalError(msg){
+    globalError.textContent = msg;
+    globalError.hidden = false;
+  }
+  function clearGlobalError(){
+    globalError.hidden = true;
+    globalError.textContent = '';
+  }
+
+  function updateProgress(label, percent){
+    progressLabel.textContent = label;
+    progressFill.style.width = Math.max(0, Math.min(100, percent)) + '%';
+  }
+
+  // ---------- Text extraction ----------
+  function decodeTextBuffer(buf){
+    var utf8 = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+    var replCount = (utf8.match(/\uFFFD/g) || []).length;
+    if (replCount === 0) return utf8;
+    try {
+      var euckr = new TextDecoder('euc-kr', { fatal: false }).decode(buf);
+      var replCount2 = (euckr.match(/\uFFFD/g) || []).length;
+      return replCount2 < replCount ? euckr : utf8;
+    } catch (e) {
+      return utf8;
+    }
+  }
+
+  function extractTxt(file){
+    return file.arrayBuffer().then(function(buf){
+      return decodeTextBuffer(buf);
+    });
+  }
+
+  function extractPdf(file, onProgress){
+    if (typeof pdfjsLib === 'undefined') {
+      return Promise.reject(new Error('PDF 처리 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해주세요.'));
+    }
+    return file.arrayBuffer().then(function(buf){
+      return pdfjsLib.getDocument({ data: buf }).promise;
+    }).then(function(pdf){
+      var fullText = '';
+      var total = pdf.numPages;
+      function processPage(i){
+        if (i > total) return Promise.resolve(fullText);
+        return pdf.getPage(i).then(function(page){
+          return page.getTextContent();
+        }).then(function(content){
+          var pageText = content.items.map(function(it){ return it.str; }).join(' ');
+          fullText += pageText + '\n\n';
+          if (onProgress) onProgress(i, total);
+          return processPage(i + 1);
+        });
+      }
+      return processPage(1);
+    });
+  }
+
+  function extractDocx(file){
+    if (typeof mammoth === 'undefined') {
+      return Promise.reject(new Error('DOCX 처리 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해주세요.'));
+    }
+    return file.arrayBuffer().then(function(buf){
+      return mammoth.extractRawText({ arrayBuffer: buf });
+    }).then(function(result){
+      return result.value;
+    });
+  }
+
+  function getExt(name){
+    var parts = name.split('.');
+    return parts.length > 1 ? parts.pop().toLowerCase() : '';
+  }
+
+  function extractText(file, onProgress){
+    var ext = getExt(file.name);
+    if (ext === 'txt') return extractTxt(file);
+    if (ext === 'pdf') return extractPdf(file, onProgress);
+    if (ext === 'docx') return extractDocx(file);
+    return Promise.reject(new Error('TXT, PDF, DOCX 파일만 지원합니다.'));
+  }
+
+  // ---------- Chunking ----------
+  function splitIntoChunks(text, targetSize, searchWindow){
+    targetSize = targetSize || CHUNK_TARGET;
+    searchWindow = searchWindow || CHUNK_WINDOW;
+    var chunks = [];
+    var pos = 0;
+    var len = text.length;
+    while (pos < len) {
+      var end = Math.min(pos + targetSize, len);
+      if (end < len) {
+        var windowStart = Math.max(pos, end - searchWindow);
+        var slice = text.slice(windowStart, end);
+        var idxDouble = slice.lastIndexOf('\n\n');
+        var idxPeriod = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('.\n'), slice.lastIndexOf('。'));
+        var idxSingle = slice.lastIndexOf('\n');
+        var chosen = idxDouble >= 0 ? idxDouble : (idxPeriod >= 0 ? idxPeriod : idxSingle);
+        if (chosen >= 0) {
+          var breakPoint = windowStart + chosen + 1;
+          if (breakPoint > pos) end = breakPoint;
+        }
+      }
+      var piece = text.slice(pos, end);
+      if (piece.trim().length > 0) chunks.push(piece);
+      pos = end;
+    }
+    return chunks;
+  }
+
+  // ---------- Claude API ----------
+  function callClaudeAPI(systemPrompt, userText, maxRetries){
+    maxRetries = maxRetries == null ? 2 : maxRetries;
+    function attempt(n){
+      return fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userText }]
+        })
+      }).then(function(res){
+        if (!res.ok) throw new Error('API 응답 오류 (' + res.status + ')');
+        return res.json();
+      }).then(function(data){
+        var parts = (data.content || []).filter(function(b){ return b.type === 'text'; }).map(function(b){ return b.text; });
+        return parts.join('\n');
+      }).catch(function(err){
+        if (n < maxRetries) {
+          return sleep(500 * (n + 1)).then(function(){ return attempt(n + 1); });
+        }
+        throw err;
+      });
+    }
+    return attempt(0);
+  }
+
+  function parseJsonLoose(raw, fallback){
+    if (!raw) return fallback;
+    var cleaned = raw.trim().replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch (e) {
+      var arrMatch = cleaned.match(/\[[\s\S]*\]/);
+      var objMatch = cleaned.match(/\{[\s\S]*\}/);
+      var candidate = arrMatch ? arrMatch[0] : (objMatch ? objMatch[0] : null);
+      if (candidate) {
+        try { return JSON.parse(candidate); } catch (e2) { return fallback; }
+      }
+      return fallback;
+    }
+  }
+
+  var CHUNK_SYSTEM_PROMPT = [
+    '당신은 한국 기업 계약서 검토에 특화된 법률 전문 AI 어시스턴트입니다.',
+    '주어진 계약서 본문 일부에서, 한쪽 당사자에게 불공정하거나 위험한 "독소조항"을 찾아내는 것이 임무입니다.',
+    '독소조항의 예: 일방적 해지권, 과도한 손해배상/위약금, 불공정한 비밀유지·경업금지 범위, 책임의 부당한 면제 또는 전가,',
+    '불리한 관할법원·중재 조항, 자동갱신·자동연장 조항의 불합리한 통지기간, 지식재산권의 일방적 귀속, 불명확하거나 포괄적인 의무 조항 등.',
+    '',
+    '다음 형식의 JSON 배열만 출력하세요. 다른 설명, 인사말, 마크다운 코드블록 기호는 절대 포함하지 마세요:',
+    '[{"clause":"문제가 되는 원문 일부(최대 70자, 핵심만)","risk":"높음 또는 중간 또는 낮음","reason":"왜 문제인지(최대 80자)","suggestion":"대체 또는 수정 제안 문구(최대 80자)"}]',
+    '',
+    '발견된 독소조항이 없으면 빈 배열 []만 출력하세요. 가장 중요한 항목 최대 4개까지만 선별하세요.',
+    '반드시 한국어로 작성하고, 응답은 1000 토큰 이내로 작성하세요.'
+  ].join('\n');
+
+  var SUMMARY_SYSTEM_PROMPT = [
+    '당신은 한국 기업 법무 자문 경험이 풍부한 법률 전문가 AI입니다.',
+    '아래는 계약서 전체에서 발견된 독소조항 분석 결과입니다. 이를 바탕으로 계약서 전체에 대한 종합 요약과,',
+    '법률 전문가 관점의 검토 의견 및 권고사항을 작성하세요.',
+    '',
+    '다음 JSON 형식으로만 출력하고 다른 텍스트는 포함하지 마세요:',
+    '{"summary":"계약서 전반에 대한 종합 요약, 3~5문장","legalOpinion":"법률 전문가 관점의 검토 의견과 권고사항, 4~6문장","riskScore":"높음 또는 중간 또는 낮음"}',
+    '',
+    '전문적이지만 이해하기 쉬운 한국어로 작성하고, 응답은 1000 토큰 이내로 작성하세요.'
+  ].join('\n');
+
+  function buildSummaryUserMessage(findings, fullText){
+    if (findings.length === 0) {
+      var excerpt = fullText.slice(0, 3500);
+      return '아래는 계약서 본문 일부입니다. 이번 분석에서는 뚜렷한 독소조항이 발견되지 않았습니다.\n\n' + excerpt +
+        '\n\n위 내용을 참고하여 계약서 전반에 대한 종합 요약과 법률 전문가 관점의 일반적인 검토 의견을 JSON 형식으로 작성해주세요.';
+    }
+    var condensed = findings.slice(0, 50).map(function(f){
+      return { risk: f.risk, reason: f.reason };
+    });
+    return '발견된 독소조항 목록(JSON): ' + JSON.stringify(condensed) +
+      '\n\n총 발견된 독소조항 수: ' + findings.length + '개\n위 내용을 바탕으로 종합 요약과 법률 전문가 검토 의견을 JSON 형식으로 작성해주세요.';
+  }
+
+  // ---------- Concurrency pool ----------
+  function runWithConcurrency(items, limit, worker, onTick){
+    var results = new Array(items.length);
+    var nextIndex = 0;
+    var completed = 0;
+
+    function runner(){
+      var idx = nextIndex++;
+      if (idx >= items.length) return Promise.resolve();
+      return worker(items[idx], idx).then(function(r){
+        results[idx] = r;
+      }).catch(function(){
+        results[idx] = [];
+      }).then(function(){
+        completed++;
+        if (onTick) onTick(completed, items.length);
+        return runner();
+      });
+    }
+
+    var runners = [];
+    for (var i = 0; i < Math.min(limit, items.length); i++) runners.push(runner());
+    return Promise.all(runners).then(function(){ return results; });
+  }
+
+  // ---------- File handling ----------
+  function resetFileState(){
+    currentFile = null;
+    currentText = null;
+    fileInfo.hidden = true;
+    analyzeBtn.disabled = true;
+    extractError.hidden = true;
+    extractError.textContent = '';
+    fileInput.value = '';
+  }
+
+  function handleFile(file){
+    clearGlobalError();
+    extractError.hidden = true;
+    extractError.textContent = '';
+
+    var ext = getExt(file.name);
+    if (['txt', 'pdf', 'docx'].indexOf(ext) === -1) {
+      extractError.textContent = 'TXT, PDF, DOCX 파일만 지원합니다.';
+      extractError.hidden = false;
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      extractError.textContent = '파일이 너무 큽니다. 최대 15MB까지 지원합니다.';
+      extractError.hidden = false;
+      return;
+    }
+
+    currentFile = file;
+    currentBaseName = file.name.replace(/\.[^.]+$/, '') || 'contract';
+
+    fileInfo.hidden = false;
+    fileTypeBadge.textContent = ext.toUpperCase();
+    fileName.textContent = file.name;
+    fileSub.textContent = formatSize(file.size) + ' · 텍스트 추출 중...';
+    analyzeBtn.disabled = true;
+    setSteps([], 'upload');
+
+    extractText(file, function(page, total){
+      fileSub.textContent = formatSize(file.size) + ' · PDF 텍스트 추출 중 (' + page + ' / ' + total + ' 페이지)';
+    }).then(function(text){
+      if (!text || text.trim().length < 10) {
+        throw new Error('파일에서 텍스트를 추출할 수 없습니다. 파일 내용을 확인해주세요.');
+      }
+      currentText = text;
+      var chunkCount = splitIntoChunks(text).length;
+      fileSub.textContent = formatSize(file.size) + ' · 텍스트 ' + text.length.toLocaleString('ko-KR') + '자 추출 완료 · 예상 분석 구간 ' + chunkCount + '개';
+      analyzeBtn.disabled = false;
+      setSteps(['upload'], 'analyze');
+    }).catch(function(err){
+      extractError.textContent = (err && err.message) ? err.message : '파일을 읽는 중 오류가 발생했습니다.';
+      extractError.hidden = false;
+      analyzeBtn.disabled = true;
+    });
+  }
+
+  // ---------- Rendering ----------
+  function renderSummary(summary){
+    summaryCard.innerHTML = '';
+    var head = document.createElement('div');
+    head.className = 'summary-head';
+
+    var title = document.createElement('p');
+    title.className = 'summary-title';
+    title.textContent = '종합 요약';
+    head.appendChild(title);
+
+    var stamp = document.createElement('span');
+    stamp.className = 'stamp risk-' + riskClass(summary.riskScore);
+    stamp.textContent = '전체 위험도 ' + (summary.riskScore || '중간');
+    head.appendChild(stamp);
+
+    summaryCard.appendChild(head);
+
+    var text = document.createElement('p');
+    text.className = 'summary-text';
+    text.textContent = summary.summary || '요약을 생성하지 못했습니다.';
+    summaryCard.appendChild(text);
+
+    var count = document.createElement('p');
+    count.className = 'summary-count';
+    count.textContent = '발견된 독소조항: ' + lastFindings.length + '건';
+    summaryCard.appendChild(count);
+  }
+
+  function renderClauses(findings){
+    clauseList.innerHTML = '';
+    if (findings.length === 0) {
+      clauseSectionTitle.textContent = '발견된 독소조항';
+      var empty = document.createElement('p');
+      empty.style.color = 'var(--ink-soft)';
+      empty.style.fontSize = '14.5px';
+      empty.textContent = '뚜렷한 독소조항이 발견되지 않았습니다. 다만 AI 분석은 참고용이므로, 중요한 계약은 전문가 검토를 권장합니다.';
+      clauseList.appendChild(empty);
+      return;
+    }
+    clauseSectionTitle.textContent = '발견된 독소조항 (' + findings.length + '건)';
+
+    findings.forEach(function(f, i){
+      var rc = riskClass(f.risk);
+      var card = document.createElement('article');
+      card.className = 'card clause-card';
+      card.style.animationDelay = Math.min(i * 0.05, 0.6) + 's';
+
+      var head = document.createElement('div');
+      head.className = 'clause-head';
+
+      var num = document.createElement('span');
+      num.className = 'clause-num';
+      num.textContent = String(i + 1).padStart(2, '0');
+      head.appendChild(num);
+
+      var stamp = document.createElement('span');
+      stamp.className = 'stamp risk-' + rc;
+      stamp.textContent = '위험도 ' + (f.risk || '중간');
+      head.appendChild(stamp);
+
+      card.appendChild(head);
+
+      var quote = document.createElement('p');
+      quote.className = 'clause-quote b-' + rc;
+      quote.textContent = '"' + (f.clause || '원문 내용을 확인할 수 없습니다.') + '"';
+      card.appendChild(quote);
+
+      var reason = document.createElement('p');
+      reason.className = 'clause-reason';
+      var reasonLabel = document.createElement('span');
+      reasonLabel.className = 'label';
+      reasonLabel.textContent = '문제점.';
+      reason.appendChild(reasonLabel);
+      reason.appendChild(document.createTextNode(f.reason || ''));
+      card.appendChild(reason);
+
+      var sugg = document.createElement('div');
+      sugg.className = 'clause-suggestion';
+      var suggLabel = document.createElement('span');
+      suggLabel.className = 'label';
+      suggLabel.textContent = '대체 제안';
+      sugg.appendChild(suggLabel);
+      var suggText = document.createElement('p');
+      suggText.className = 'text';
+      suggText.textContent = f.suggestion || '대체 문구가 제안되지 않았습니다.';
+      sugg.appendChild(suggText);
+      card.appendChild(sugg);
+
+      clauseList.appendChild(card);
+    });
+  }
+
+  function renderOpinion(summary){
+    opinionCard.innerHTML = '';
+    var title = document.createElement('p');
+    title.className = 'opinion-title';
+    title.textContent = '법률 전문가 검토 의견';
+    opinionCard.appendChild(title);
+
+    var text = document.createElement('p');
+    text.className = 'opinion-text';
+    text.textContent = summary.legalOpinion || '검토 의견을 생성하지 못했습니다.';
+    opinionCard.appendChild(text);
+  }
+
+  function renderResults(findings, summary){
+    lastFindings = findings;
+    lastSummary = summary;
+    renderSummary(summary);
+    renderClauses(findings);
+    renderOpinion(summary);
+    resultsSection.hidden = false;
+  }
+
+  // ---------- Main analysis flow ----------
+  function analyzeContract(){
+    if (!currentText) return;
+    clearGlobalError();
+    analyzeBtn.disabled = true;
+    progressSection.hidden = false;
+    resultsSection.hidden = true;
+    setSteps(['upload'], 'analyze');
+    updateProgress('계약서 내용을 준비하는 중...', 5);
+
+    var chunks = splitIntoChunks(currentText);
+    var etaSeconds = Math.ceil(chunks.length / CONCURRENCY) * 4;
+    var etaNote = etaSeconds > 60 ? (' (예상 약 ' + Math.ceil(etaSeconds / 60) + '분 소요)') : '';
+    updateProgress('총 ' + chunks.length + '개 구간으로 나누어 분석을 시작합니다' + etaNote, 8);
+
+    runWithConcurrency(chunks, CONCURRENCY, function(chunkText, idx){
+      var userMsg = '다음은 계약서의 일부입니다 (전체 ' + chunks.length + '개 구간 중 ' + (idx + 1) + '번째):\n\n' + chunkText;
+      return callClaudeAPI(CHUNK_SYSTEM_PROMPT, userMsg).then(function(raw){
+        var parsed = parseJsonLoose(raw, []);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map(function(item){
+          return {
+            clause: item && item.clause,
+            risk: item && item.risk,
+            reason: item && item.reason,
+            suggestion: item && item.suggestion,
+            chunkIndex: idx
+          };
+        });
+      });
+    }, function(completed, total){
+      var pct = 10 + (completed / total) * 68;
+      updateProgress('계약서 분석 중 (' + completed + ' / ' + total + ' 구간 완료)', pct);
+    }).then(function(chunkResults){
+      var findings = [];
+      chunkResults.forEach(function(r){
+        if (Array.isArray(r)) findings = findings.concat(r);
+      });
+      updateProgress('종합 검토 의견을 작성하는 중...', 85);
+      var userMsg = buildSummaryUserMessage(findings, currentText);
+      return callClaudeAPI(SUMMARY_SYSTEM_PROMPT, userMsg).then(function(raw){
+        var fallback = { summary: '요약을 생성하지 못했습니다.', legalOpinion: '검토 의견을 생성하지 못했습니다.', riskScore: '중간' };
+        var summary = parseJsonLoose(raw, fallback);
+        updateProgress('결과를 정리하는 중...', 97);
+        renderResults(findings, summary);
+        setSteps(['upload', 'analyze'], 'result');
+        updateProgress('분석 완료', 100);
+        progressSection.hidden = true;
+      });
+    }).catch(function(err){
+      progressSection.hidden = true;
+      showGlobalError('분석 중 문제가 발생했습니다: ' + ((err && err.message) ? err.message : '알 수 없는 오류가 발생했습니다.'));
+      analyzeBtn.disabled = false;
+      setSteps([], 'analyze');
+    });
+  }
+
+  // ---------- Word export ----------
+  function buildWordHtml(findings, summary, fileLabel){
+    var rows = findings.map(function(f, i){
+      var color = riskClass(f.risk) === 'high' ? '#B23A32' : (riskClass(f.risk) === 'low' ? '#3F6F5E' : '#C2811E');
+      return '<tr>' +
+        '<td style="border:1px solid #D9D3C3;padding:8px;text-align:center;">' + (i + 1) + '</td>' +
+        '<td style="border:1px solid #D9D3C3;padding:8px;color:' + color + ';font-weight:bold;white-space:nowrap;">' + escapeHtml(f.risk) + '</td>' +
+        '<td style="border:1px solid #D9D3C3;padding:8px;">' + escapeHtml(f.clause) + '</td>' +
+        '<td style="border:1px solid #D9D3C3;padding:8px;">' + escapeHtml(f.reason) + '</td>' +
+        '<td style="border:1px solid #D9D3C3;padding:8px;">' + escapeHtml(f.suggestion) + '</td>' +
+        '</tr>';
+    }).join('');
+
+    var clauseTable = findings.length > 0
+      ? '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;">' +
+        '<tr style="background:#1A2B49;color:#fff;">' +
+        '<th style="border:1px solid #D9D3C3;padding:8px;">번호</th>' +
+        '<th style="border:1px solid #D9D3C3;padding:8px;">위험도</th>' +
+        '<th style="border:1px solid #D9D3C3;padding:8px;">원문 발췌</th>' +
+        '<th style="border:1px solid #D9D3C3;padding:8px;">문제점</th>' +
+        '<th style="border:1px solid #D9D3C3;padding:8px;">대체 제안 문구</th>' +
+        '</tr>' + rows + '</table>'
+      : '<p>뚜렷한 독소조항이 발견되지 않았습니다.</p>';
+
+    var today = new Date().toLocaleDateString('ko-KR');
+
+    var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+      '<head><meta charset="utf-8"><title>계약서 독소조항 분석 결과</title></head>' +
+      '<body style="font-family:맑은 고딕, Malgun Gothic, sans-serif; color:#1A2B49;">' +
+      '<h1 style="font-size:22px;border-bottom:2px solid #1A2B49;padding-bottom:10px;">계약서 독소조항 분석 결과</h1>' +
+      '<p style="font-size:12px;color:#56607A;">분석 대상 파일: ' + escapeHtml(fileLabel) + ' &nbsp;|&nbsp; 분석일: ' + escapeHtml(today) + '</p>' +
+      '<h2 style="font-size:17px;margin-top:24px;">종합 요약 (전체 위험도: ' + escapeHtml(summary.riskScore) + ')</h2>' +
+      '<p style="font-size:13.5px;line-height:1.7;">' + escapeHtml(summary.summary) + '</p>' +
+      '<h2 style="font-size:17px;margin-top:24px;">발견된 독소조항 (' + findings.length + '건)</h2>' +
+      clauseTable +
+      '<h2 style="font-size:17px;margin-top:24px;">법률 전문가 검토 의견</h2>' +
+      '<p style="font-size:13.5px;line-height:1.7;">' + escapeHtml(summary.legalOpinion) + '</p>' +
+      '<hr style="margin-top:30px;border:none;border-top:1px solid #D9D3C3;">' +
+      '<p style="font-size:11px;color:#56607A;">본 분석 결과는 AI가 생성한 참고 자료이며 실제 법률 자문을 대체하지 않습니다. 계약 체결 전 반드시 변호사 등 법률 전문가의 검토를 받으시기 바랍니다.</p>' +
+      '</body></html>';
+
+    return html;
+  }
+
+  function downloadWord(){
+    if (!lastSummary) return;
+    var html = buildWordHtml(lastFindings, lastSummary, currentFile ? currentFile.name : '계약서');
+    var blob = new Blob(['\ufeff' + html], { type: 'application/msword;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = currentBaseName + '_독소조항분석결과.doc';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    setSteps(['upload', 'analyze', 'result'], 'download');
+  }
+
+  // ---------- Reset ----------
+  function resetApp(){
+    resetFileState();
+    resultsSection.hidden = true;
+    progressSection.hidden = true;
+    clauseList.innerHTML = '';
+    summaryCard.innerHTML = '';
+    opinionCard.innerHTML = '';
+    clearGlobalError();
+    lastFindings = [];
+    lastSummary = null;
+    setSteps([], 'upload');
+    uploadSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- Event bindings ----------
+  dropzone.addEventListener('click', function(){ fileInput.click(); });
+  dropzone.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  dropzone.addEventListener('dragover', function(e){ e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', function(){ dropzone.classList.remove('drag'); });
+  dropzone.addEventListener('drop', function(e){
+    e.preventDefault();
+    dropzone.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', function(){
+    if (fileInput.files && fileInput.files.length > 0) handleFile(fileInput.files[0]);
+  });
+  removeFileBtn.addEventListener('click', function(e){ e.stopPropagation(); resetFileState(); setSteps([], 'upload'); });
+  analyzeBtn.addEventListener('click', analyzeContract);
+  downloadBtn.addEventListener('click', downloadWord);
+  resetBtn.addEventListener('click', resetApp);
+
+  setSteps([], 'upload');
+})();
+</script>
+</body>
+</html>
